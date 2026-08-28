@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>領袖生當值與巡樓管理系統</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f8f9fa; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .nav-pills .nav-link.active { background-color: #0d6efd; font-weight: bold; }
+    .card { border-radius: 12px; border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 16px; }
+    .badge-location { font-size: 1.1rem; background-color: #e9ecef; color: #495057; }
+    .btn-check-in { width: 100%; font-weight: bold; padding: 10px; }
+    .tag-checkbox input[type="checkbox"] { display: none; }
+    .tag-checkbox label {
+      display: inline-block; padding: 8px 16px; margin: 4px; border: 1px solid #ced4da;
+      border-radius: 20px; background-color: #fff; cursor: pointer; user-select: none;
+    }
+    .tag-checkbox input[type="checkbox"]:checked + label {
+      background-color: #dc3545; color: white; border-color: #dc3545;
+    }
+  </style>
+</head>
+<body class="p-2 p-md-4">
+  <div class="container" style="max-width: 600px;">
+    <div class="text-center my-3">
+      <h3 class="fw-bold text-primary">領袖生當值與巡樓系統</h3>
+      <small class="text-muted" id="user-email">正在加載用戶身份...</small>
+    </div>
+
+    <ul class="nav nav-pills nav-justified mb-3" id="pills-tab">
+      <li class="nav-item">
+        <button class="nav-link active" id="pills-duty-tab" data-bs-toggle="pill" data-bs-target="#pills-duty">🟢 當值簽到</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" id="pills-violation-tab" data-bs-toggle="pill" data-bs-target="#pills-violation">🔵 違規登記</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" id="pills-patrol-tab" data-bs-toggle="pill" data-bs-target="#pills-patrol">🟠 隊長巡查</button>
+      </li>
+    </ul>
+
+    <div id="alert-box" class="alert alert-success d-none" role="alert"></div>
+
+    <div class="tab-content" id="pills-tabContent">
+      
+      <div class="tab-pane fade show active" id="pills-duty">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="fw-bold fs-5" id="today-title">今天當值表</span>
+          <button class="btn btn-sm btn-outline-secondary" onclick="loadRoster()">🔄 重新整理</button>
+        </div>
+        <div id="roster-container">
+          <div class="text-center py-4 text-muted">正在讀取今日當值名單...</div>
+        </div>
+      </div>
+
+      <div class="tab-pane fade" id="pills-violation">
+        <div class="card p-3">
+          <h5 class="fw-bold mb-3">登記學生違規紀錄</h5>
+          
+          <div class="mb-3">
+            <label class="form-label fw-bold">1. 選擇班別：</label>
+            <select class="form-select form-select-lg" id="violation-class" onchange="onClassChange()">
+              <option value="">-- 請選擇班別 --</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">2. 選擇學生：</label>
+            <select class="form-select form-select-lg" id="violation-student" disabled>
+              <option value="">-- 請先選擇班別 --</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">3. 違規事宜（可複選）：</label>
+            <div class="tag-checkbox d-flex flex-wrap">
+              <input type="checkbox" id="v1" value="校服不整"><label for="v1">校服不整</label>
+              <input type="checkbox" id="v2" value="追逐喧嘩"><label for="v2">追逐喧嘩</label>
+              <input type="checkbox" id="v3" value="遲回教室"><label for="v3">遲回教室</label>
+              <input type="checkbox" id="v4" value="未戴名牌"><label for="v4">未戴名牌</label>
+              <input type="checkbox" id="v5" value="走廊飲食"><label for="v5">走廊飲食</label>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">4. 其他/備註說明：</label>
+            <input type="text" class="form-content form-control" id="violation-notes" placeholder="可填寫具體情況或補充說明...">
+          </div>
+
+          <button class="btn btn-danger btn-lg w-100 fw-bold" onclick="submitViolationForm()">確認送出登記</button>
+        </div>
+      </div>
+
+      <div class="tab-pane fade" id="pills-patrol">
+        <div class="card p-3">
+          <h5 class="fw-bold mb-3">隊長巡查紀錄</h5>
+          
+          <div class="mb-3">
+            <label class="form-label fw-bold">巡查崗位/樓層：</label>
+            <select class="form-select form-select-lg" id="patrol-location">
+              <option value="1樓操場">1樓操場</option>
+              <option value="2樓走廊">2樓走廊</option>
+              <option value="3樓走廊">3樓走廊</option>
+              <option value="圖書館">圖書館</option>
+              <option value="禮堂">禮堂</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">當值狀況：</label>
+            <select class="form-select form-select-lg" id="patrol-status">
+              <option value="兩位皆在崗位（良好）">🟢 兩位皆在崗位（良好）</option>
+              <option value="有人遲到/早退">黃色 ⚠️ 有人遲到/早退</option>
+              <option value="崗位無人當值">🔴 崗位無人當值</option>
+              <option value="秩序需加強改善">🟠 秩序需加強改善</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">巡查備註與建議：</label>
+            <textarea class="form-control" id="patrol-notes" rows="3" placeholder="填寫巡查觀察到的狀況..."></textarea>
+          </div>
+
+          <button class="btn btn-warning btn-lg w-100 fw-bold text-dark" onclick="submitPatrolForm()">儲存巡查紀錄</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // 初始化加載
+    window.onload = function() {
+      google.script.run.withSuccessHandler(function(email) {
+        document.getElementById('user-email').innerText = '當前使用者：' + email;
+      }).getUserEmail();
+
+      loadRoster();
+      loadClasses();
+    };
+
+    function showAlert(msg, isSuccess = true) {
+      const box = document.getElementById('alert-box');
+      box.className = 'alert ' + (isSuccess ? 'alert-success' : 'alert-danger');
+      box.innerText = msg;
+      box.classList.remove('d-none');
+      window.scrollTo(0, 0);
+      setTimeout(() => box.classList.add('d-none'), 4000);
+    }
+
+    // --- 1. 當值簽到邏輯 ---
+    function loadRoster() {
+      google.script.run.withSuccessHandler(function(data) {
+        document.getElementById('today-title').innerText = '今日當值表 (' + data.day + ')';
+        const container = document.getElementById('roster-container');
+        if (data.roster.length === 0) {
+          container.innerHTML = '<div class="alert alert-warning text-center">今天 (' + data.day + ') 沒有排定的當值崗位。</div>';
+          return;
+        }
+        let html = '';
+        data.roster.forEach(item => {
+          html += `
+            <div class="card p-3">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="badge badge-location px-3 py-2 rounded-pill fw-bold">${item.location}</span>
+              </div>
+              <div class="row g-2">
+                <div class="col-6">
+                  <button class="btn btn-outline-primary btn-check-in" onclick="checkIn('${item.location}', '${item.prefect1}')">
+                    📍 ${item.prefect1}<br><small style="font-size:0.75rem;">點擊簽到</small>
+                  </button>
+                </div>
+                <div class="col-6">
+                  <button class="btn btn-outline-primary btn-check-in" onclick="checkIn('${item.location}', '${item.prefect2}')">
+                    📍 ${item.prefect2}<br><small style="font-size:0.75rem;">點擊簽到</small>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+        container.innerHTML = html;
+      }).getTodayRoster();
+    }
+
+    function checkIn(location, name) {
+      if (!confirm(`確定要以【${name}】的身份在【${location}】點擊出席嗎？`)) return;
+      google.script.run.withSuccessHandler(function(res) {
+        showAlert(res.message);
+      }).submitAttendance(location, name);
+    }
+
+    // --- 2. 違規登記邏輯 ---
+    function loadClasses() {
+      google.script.run.withSuccessHandler(function(classes) {
+        const select = document.getElementById('violation-class');
+        select.innerHTML = '<option value="">-- 請選擇班別 --</option>';
+        classes.forEach(c => {
+          select.innerHTML += `<option value="${c}">${c}</option>`;
+        });
+      }).getClassList();
+    }
+
+    function onClassChange() {
+      const className = document.getElementById('violation-class').value;
+      const studentSelect = document.getElementById('violation-student');
+      if (!className) {
+        studentSelect.innerHTML = '<option value="">-- 請先選擇班別 --</option>';
+        studentSelect.disabled = true;
+        return;
+      }
+      studentSelect.disabled = true;
+      studentSelect.innerHTML = '<option value="">加載學生名單中...</option>';
+      
+      google.script.run.withSuccessHandler(function(students) {
+        studentSelect.innerHTML = '<option value="">-- 請選擇學生 --</option>';
+        students.forEach(s => {
+          studentSelect.innerHTML += `<option value="${s.classNo}|${s.name}">${s.classNo}號 ${s.name}</option>`;
+        });
+        studentSelect.disabled = false;
+      }).getStudentsByClass(className);
+    }
+
+    function submitViolationForm() {
+      const className = document.getElementById('violation-class').value;
+      const studentVal = document.getElementById('violation-student').value;
+      
+      if (!className || !studentVal) {
+        alert('請先選擇班別與學生！');
+        return;
+      }
+
+      const selectedViolations = [];
+      document.querySelectorAll('.tag-checkbox input[type="checkbox"]:checked').forEach(cb => {
+        selectedViolations.push(cb.value);
+      });
+
+      if (selectedViolations.length === 0) {
+        alert('請至少勾選一項違規事宜！');
+        return;
+      }
+
+      const [classNo, studentName] = studentVal.split('|');
+      const notes = document.getElementById('violation-notes').value;
+
+      const payload = {
+        className: className,
+        classNo: classNo,
+        studentName: studentName,
+        violations: selectedViolations,
+        notes: notes
+      };
+
+      google.script.run.withSuccessHandler(function(res) {
+        showAlert(res.message);
+        // 清空表單
+        document.getElementById('violation-notes').value = '';
+        document.querySelectorAll('.tag-checkbox input[type="checkbox"]').forEach(cb => cb.checked = false);
+      }).submitViolation(payload);
+    }
+
+    // --- 3. 隊長巡查邏輯 ---
+    function submitPatrolForm() {
+      const location = document.getElementById('patrol-location').value;
+      const status = document.getElementById('patrol-status').value;
+      const notes = document.getElementById('patrol-notes').value;
+
+      google.script.run.withSuccessHandler(function(res) {
+        showAlert(res.message);
+        document.getElementById('patrol-notes').value = '';
+      }).submitPatrol({ location: location, status: status, notes: notes });
+    }
+  </script>
+</body>
+</html>
